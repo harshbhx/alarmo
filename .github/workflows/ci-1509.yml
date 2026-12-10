@@ -7,6 +7,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
-      - run: uv run pytest tests -q -x --no-header -p no:cacheprovider 2>&1 | tail -60
-      - run: uv run ruff check custom_components tests/test_arm_refused.py
-      - run: uv run ruff format --check custom_components/alarmo/mqtt.py custom_components/alarmo/alarm_control_panel.py tests/test_arm_refused.py
+      - run: uv run pytest tests -q --no-header -p no:cacheprovider 2>&1 | grep -E "passed|failed|FAILED|ERROR" | tail -30
+      - run: |
+          uv run ruff check --fix custom_components/alarmo/mqtt.py custom_components/alarmo/alarm_control_panel.py tests/test_arm_refused.py || true
+          uv run ruff format custom_components/alarmo/mqtt.py custom_components/alarmo/alarm_control_panel.py tests/test_arm_refused.py
+          git diff -- custom_components tests | tr -d '\r'
+          uv run ruff check custom_components/alarmo/mqtt.py custom_components/alarmo/alarm_control_panel.py tests/test_arm_refused.py

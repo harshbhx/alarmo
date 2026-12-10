@@ -71,6 +71,7 @@ async def test_arm_service_raises_when_alarm_is_arming(
         )
 
     # the refusal is still announced and the alarm is left as it was
+    await hass.async_block_till_done()
     assert any(args[0] == const.EVENT_COMMAND_NOT_ALLOWED for args in events)
     assert_alarm_state(hass, ALARM_ENTITY, "arming")
     await cleanup_timers(hass)
