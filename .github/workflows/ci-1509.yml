@@ -1,0 +1,12 @@
+name: ci-1509
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - run: uv run pytest tests -q --no-header -p no:cacheprovider 2>&1 | grep -E "passed|failed|FAILED|ERROR" | tail -30
+
+
