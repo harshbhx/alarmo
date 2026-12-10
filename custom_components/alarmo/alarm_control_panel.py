@@ -20,7 +20,7 @@ from homeassistant.const import (
 )
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.event import (
     async_call_later,
     async_track_point_in_time,
@@ -628,6 +628,7 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
             skip_delay=skip_delay,
             bypass_open_sensors=force,
             context_id=context_id,
+            raise_on_refused=True,
         )
 
     async def async_handle_arm_request(self, arm_mode, **kwargs):
@@ -637,6 +638,7 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
         skip_delay = kwargs.get(const.ATTR_SKIP_DELAY, False)
         bypass_open_sensors = kwargs.get("bypass_open_sensors", False)
         context_id = kwargs.get("context_id", None)
+        raise_on_refused = kwargs.get("raise_on_refused", False)
 
         if (
             not (const.MODES_TO_SUPPORTED_FEATURES[arm_mode] & self.supported_features)
@@ -647,17 +649,22 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
             or not self._config
         ):
             if not self._config or not self._state:
-                _LOGGER.warning(
+                refused_reason = (
                     "Cannot process arm command, alarm is not initialized yet."
                 )
+                _LOGGER.warning(refused_reason)
             elif not (
                 const.MODES_TO_SUPPORTED_FEATURES[arm_mode] & self.supported_features
             ):
+                refused_reason = f"Mode {arm_mode} is not supported."
                 _LOGGER.warning(
                     "Mode %s is not supported, ignoring.",
                     arm_mode,
                 )
             else:
+                refused_reason = (
+                    f"Cannot go to state {arm_mode} from state {self._state}."
+                )
                 _LOGGER.warning(
                     "Cannot go to state %s from state %s.",
                     arm_mode,
@@ -674,6 +681,10 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
                     const.ATTR_CONTEXT_ID: context_id,
                 },
             )
+            if raise_on_refused:
+                # Let a service call report the refusal, so that scripts
+                # don't carry on as if the alarm was armed.
+                raise ServiceValidationError(refused_reason)
             return False
         elif self._state in const.ARM_MODES and self._arm_mode == arm_mode:
             _LOGGER.debug(
@@ -763,6 +774,7 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
             skip_code=skip_code,
             bypass_open_sensors=bypass_open_sensors,
             skip_delay=skip_delay,
+            raise_on_refused=True,
         )
 
     async def async_alarm_arm_home(
@@ -776,6 +788,7 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
             skip_code=skip_code,
             bypass_open_sensors=bypass_open_sensors,
             skip_delay=skip_delay,
+            raise_on_refused=True,
         )
 
     async def async_alarm_arm_night(
@@ -789,6 +802,7 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
             skip_code=skip_code,
             bypass_open_sensors=bypass_open_sensors,
             skip_delay=skip_delay,
+            raise_on_refused=True,
         )
 
     async def async_alarm_arm_custom_bypass(
@@ -802,6 +816,7 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
             skip_code=skip_code,
             bypass_open_sensors=bypass_open_sensors,
             skip_delay=skip_delay,
+            raise_on_refused=True,
         )
 
     async def async_alarm_arm_vacation(
@@ -815,6 +830,7 @@ class AlarmoBaseEntity(AlarmControlPanelEntity, RestoreEntity):
             skip_code=skip_code,
             bypass_open_sensors=bypass_open_sensors,
             skip_delay=skip_delay,
+            raise_on_refused=True,
         )
 
     async def async_alarm_trigger(self, code=None) -> None:
